@@ -144,10 +144,63 @@ theorem loopVariant_decreases
     · simp [ht, advanceCell]
   unfold loopVariant advanceCells
   rw [hr0, hr1, hr2]
-  by_cases ht0 : tied 0 = true
-  by_cases ht1 : tied 1 = true
-  by_cases ht2 : tied 2 = true
-  all_goals simp_all <;> omega
+  have h0le :
+      (if tied 0 = true then
+        remainingPlanes (n 0) (c 0) (d 0) - 1
+       else remainingPlanes (n 0) (c 0) (d 0)) ≤
+        remainingPlanes (n 0) (c 0) (d 0) := by
+    by_cases ht : tied 0 = true <;> simp [ht] <;> omega
+  have h1le :
+      (if tied 1 = true then
+        remainingPlanes (n 1) (c 1) (d 1) - 1
+       else remainingPlanes (n 1) (c 1) (d 1)) ≤
+        remainingPlanes (n 1) (c 1) (d 1) := by
+    by_cases ht : tied 1 = true <;> simp [ht] <;> omega
+  have h2le :
+      (if tied 2 = true then
+        remainingPlanes (n 2) (c 2) (d 2) - 1
+       else remainingPlanes (n 2) (c 2) (d 2)) ≤
+        remainingPlanes (n 2) (c 2) (d 2) := by
+    by_cases ht : tied 2 = true <;> simp [ht] <;> omega
+  have h0strict : tied 0 = true →
+      (if tied 0 = true then
+        remainingPlanes (n 0) (c 0) (d 0) - 1
+       else remainingPlanes (n 0) (c 0) (d 0)) <
+        remainingPlanes (n 0) (c 0) (d 0) := by
+    intro ht
+    simp [ht]
+    omega
+  have h1strict : tied 1 = true →
+      (if tied 1 = true then
+        remainingPlanes (n 1) (c 1) (d 1) - 1
+       else remainingPlanes (n 1) (c 1) (d 1)) <
+        remainingPlanes (n 1) (c 1) (d 1) := by
+    intro ht
+    simp [ht]
+    omega
+  have h2strict : tied 2 = true →
+      (if tied 2 = true then
+        remainingPlanes (n 2) (c 2) (d 2) - 1
+       else remainingPlanes (n 2) (c 2) (d 2)) <
+        remainingPlanes (n 2) (c 2) (d 2) := by
+    intro ht
+    simp [ht]
+    omega
+  have hstrict :
+      (if tied 0 = true then remainingPlanes (n 0) (c 0) (d 0) - 1
+       else remainingPlanes (n 0) (c 0) (d 0)) <
+          remainingPlanes (n 0) (c 0) (d 0) ∨
+      (if tied 1 = true then remainingPlanes (n 1) (c 1) (d 1) - 1
+       else remainingPlanes (n 1) (c 1) (d 1)) <
+          remainingPlanes (n 1) (c 1) (d 1) ∨
+      (if tied 2 = true then remainingPlanes (n 2) (c 2) (d 2) - 1
+       else remainingPlanes (n 2) (c 2) (d 2)) <
+          remainingPlanes (n 2) (c 2) (d 2) := by
+    rcases hany with h | h | h
+    · exact Or.inl (h0strict h)
+    · exact Or.inr (Or.inl (h1strict h))
+    · exact Or.inr (Or.inr (h2strict h))
+  omega
 
 /-- A natural-valued strict loop variant makes any transition relation
 well-founded. This is the termination principle used after proving
@@ -164,7 +217,11 @@ theorem loop_terminates_from_variant
         intro s hs
         refine @Acc.intro State step s ?_
         intro s' hstep
-        exact ih (variant s') (by rw [hs]; exact hdecreases hstep) s' rfl
+        have hlt : variant s' < k := by
+          calc
+            variant s' < variant s := hdecreases hstep
+            _ = k := hs
+        exact ih (variant s') hlt s' rfl
   constructor
   intro current
   exact hacc (variant current) current rfl
