@@ -170,6 +170,7 @@ theorem loopVariant_decreases
     intro ht
     have hpositive := hremaining 0 ht
     simp [ht]
+    exact hpositive
   have h1strict : tied 1 = true →
       (if tied 1 = true then
         remainingPlanes (n 1) (c 1) (d 1) - 1
@@ -178,6 +179,7 @@ theorem loopVariant_decreases
     intro ht
     have hpositive := hremaining 1 ht
     simp [ht]
+    exact hpositive
   have h2strict : tied 2 = true →
       (if tied 2 = true then
         remainingPlanes (n 2) (c 2) (d 2) - 1
@@ -186,6 +188,7 @@ theorem loopVariant_decreases
     intro ht
     have hpositive := hremaining 2 ht
     simp [ht]
+    exact hpositive
   have hstrict :
       (if tied 0 = true then remainingPlanes (n 0) (c 0) (d 0) - 1
        else remainingPlanes (n 0) (c 0) (d 0)) <
