@@ -46,8 +46,9 @@ theorem advanceCell_valid {n c : ℕ} {d : RayDirection}
     advanceCell c d true < n := by
   cases d with
   | forward =>
-      have hinner : c + 1 < n := by
+      have hrem : 0 < n - 1 - c := by
         simpa [remainingPlanes] using hremaining
+      have hinner : c + 1 < n := by omega
       simpa [advanceCell] using hinner
   | backward =>
       have hpositive : 0 < c := by
@@ -80,7 +81,7 @@ theorem remaining_after_crossing {n c : ℕ} {d : RayDirection}
 
 /-- Update the countdown to the next plane. A tied axis starts its next
 cell-width interval; every other axis subtracts the shared step. -/
-def advanceDelay (delta gap : Fin 3 → ℝ) (stop : ℝ) (i : Fin 3) : ℝ :=
+noncomputable def advanceDelay (delta gap : Fin 3 → ℝ) (stop : ℝ) (i : Fin 3) : ℝ :=
   if delta i = stop then gap i else delta i - stop
 
 /-- Positive next-crossing countdowns are preserved by a shared step. -/
@@ -95,7 +96,7 @@ theorem advanceDelay_pos {delta gap : Fin 3 → ℝ} {stop : ℝ}
   · have hstrict : stop < delta i :=
       lt_of_le_of_ne (hstop i) (Ne.symm htied)
     simp [advanceDelay, htied]
-    exact sub_pos.mpr hstrict
+    exact hstrict
 
 /-- The total number of internal planes remaining in a three-axis walk. -/
 def loopVariant (n c : Fin 3 → ℕ) (d : Fin 3 → RayDirection) : ℕ :=
@@ -142,7 +143,7 @@ theorem loopVariant_decreases
     by_cases ht : tied 2 = true
     · simp [ht, remaining_after_crossing (hactive 2 ht) (hremaining 2 ht)]
     · simp [ht, advanceCell]
-  unfold loopVariant
+  unfold loopVariant advanceCells
   rw [h0, h1, h2]
   rcases hany with h0 | h1 | h2
   · simp [h0]
@@ -160,17 +161,16 @@ theorem loop_terminates_from_variant
     (hdecreases : ∀ ⦃next current⦄, step next current →
       variant next < variant current) :
     WellFounded step := by
-  let measureRel : State → State → Prop :=
-    fun next current => variant next < variant current
-  have hwf : WellFounded measureRel := measure_wf variant
-  refine ⟨?_⟩
+  have hacc : ∀ k, ∀ s, variant s = k → Acc step s := by
+    intro k
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
+        intro s hs
+        refine Acc.intro ?_
+        intro s' hstep
+        exact ih (variant s') (by rw [hs]; exact hdecreases hstep) s' rfl
+  constructor
   intro current
-  have hacc : Acc measureRel current := hwf.apply current
-  induction hacc with
-  | intro current hrec =>
-      refine Acc.intro ?_
-      intro next hstep
-      apply hrec next
-      exact hdecreases hstep
+  exact hacc (variant current) current rfl
 
 end JacobsRays
