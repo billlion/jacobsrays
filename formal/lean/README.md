@@ -1,8 +1,9 @@
 # A first Lean proof for jacobsrays
 
 This optional Lean 4 project proves the **one-coordinate initialisation and
-next-crossing lemmas in exact real arithmetic**. It is the first small part of
-the traversal proof. It does not yet prove clipping, the multi-coordinate loop,
+next-crossing lemmas, plus a shared-step result for a family of coordinates, in
+exact real arithmetic**. The shared-step result covers coordinates tied at the
+same face crossing. It does not yet prove clipping, the loop invariant,
 termination, or any property of the C++ floating-point execution or wrappers.
 Lean is not a dependency of the Python, MATLAB or C++ packages.
 
@@ -50,6 +51,20 @@ The open condition `0 < u` deliberately excludes the entry point. At `x = 2`,
 positive motion starts in cell 2 and negative motion in cell 1, although the
 point 2 itself belongs to cell 2. Both examples are also checked in the file.
 The stationary case uses floor, matching the half-open boundary convention.
+
+## Shared traversal step
+
+[Step.lean](JacobsRays/Step.lean) combines the coordinate crossing lemmas for
+an arbitrary family of coordinates. Given a positive parameter increment that
+does not pass any moving coordinate's next crossing, coordinate_step proves
+that the ray remains in the closed interval for its current voxel. The
+simultaneous_step theorem packages this bound for every coordinate and proves
+that each coordinate tied at the shared increment reaches its face exactly.
+Stationary coordinates remain in their selected cell.
+
+This establishes the local geometric fact needed before advancing all tied
+axes. It does not yet prove the cell indices after that update, clipping to the
+finite grid, preservation of the complete traversal invariant, or termination.
 
 ## Running it
 
