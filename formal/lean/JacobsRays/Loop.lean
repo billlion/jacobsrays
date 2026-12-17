@@ -86,7 +86,6 @@ noncomputable def advanceDelay (delta gap : Fin 3 → ℝ) (stop : ℝ) (i : Fin
 
 /-- Positive next-crossing countdowns are preserved by a shared step. -/
 theorem advanceDelay_pos {delta gap : Fin 3 → ℝ} {stop : ℝ}
-    (hdelta : ∀ i, 0 < delta i)
     (hgap : ∀ i, 0 < gap i)
     (hstop : ∀ i, stop ≤ delta i) :
     ∀ i, 0 < advanceDelay delta gap stop i := by
@@ -119,7 +118,7 @@ theorem loopVariant_decreases
       0 < remainingPlanes (n i) (c i) (d i))
     (hany : tied 0 = true ∨ tied 1 = true ∨ tied 2 = true) :
     loopVariant n (advanceCells c d tied) d < loopVariant n c d := by
-  have h0 :
+  have hr0 :
       remainingPlanes (n 0) (advanceCell (c 0) (d 0) (tied 0)) (d 0) =
         if tied 0 = true then
           remainingPlanes (n 0) (c 0) (d 0) - 1
@@ -127,7 +126,7 @@ theorem loopVariant_decreases
     by_cases ht : tied 0 = true
     · simp [ht, remaining_after_crossing (hactive 0 ht) (hremaining 0 ht)]
     · simp [ht, advanceCell]
-  have h1 :
+  have hr1 :
       remainingPlanes (n 1) (advanceCell (c 1) (d 1) (tied 1)) (d 1) =
         if tied 1 = true then
           remainingPlanes (n 1) (c 1) (d 1) - 1
@@ -135,7 +134,7 @@ theorem loopVariant_decreases
     by_cases ht : tied 1 = true
     · simp [ht, remaining_after_crossing (hactive 1 ht) (hremaining 1 ht)]
     · simp [ht, advanceCell]
-  have h2 :
+  have hr2 :
       remainingPlanes (n 2) (advanceCell (c 2) (d 2) (tied 2)) (d 2) =
         if tied 2 = true then
           remainingPlanes (n 2) (c 2) (d 2) - 1
@@ -144,14 +143,11 @@ theorem loopVariant_decreases
     · simp [ht, remaining_after_crossing (hactive 2 ht) (hremaining 2 ht)]
     · simp [ht, advanceCell]
   unfold loopVariant advanceCells
-  rw [h0, h1, h2]
-  rcases hany with h0 | h1 | h2
-  · simp [h0]
-    omega
-  · simp [h0, h1]
-    omega
-  · simp [h0, h1, h2]
-    omega
+  rw [hr0, hr1, hr2]
+  by_cases ht0 : tied 0 = true
+  by_cases ht1 : tied 1 = true
+  by_cases ht2 : tied 2 = true
+  all_goals simp_all <;> omega
 
 /-- A natural-valued strict loop variant makes any transition relation
 well-founded. This is the termination principle used after proving
@@ -166,7 +162,7 @@ theorem loop_terminates_from_variant
     induction k using Nat.strong_induction_on with
     | h k ih =>
         intro s hs
-        refine Acc.intro ?_
+        refine @Acc.intro State step s ?_
         intro s' hstep
         exact ih (variant s') (by rw [hs]; exact hdecreases hstep) s' rfl
   constructor
