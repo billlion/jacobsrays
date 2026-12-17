@@ -35,7 +35,7 @@ theorem coordinate_step
     · have hle : reverseStep x v ≤ u := not_lt.mp hbefore
       have heq : u = reverseStep x v := le_antisymm (hnext_neg hneg) hle
       rw [heq]
-      have hface := reverse_at_face hneg
+      have hface := reverse_at_face (x := x) hneg
       constructor <;> simp [hneg, hface]
   · have hnotneg : ¬ v < 0 := hneg
     by_cases hpos : 0 < v
@@ -46,7 +46,7 @@ theorem coordinate_step
       · have hle : forwardStep x v ≤ u := not_lt.mp hbefore
         have heq : u = forwardStep x v := le_antisymm (hnext_pos hpos) hle
         rw [heq]
-        have hface := forward_at_face hpos
+        have hface := forward_at_face (x := x) hpos
         constructor <;> simp [hnotneg, hface]
     · have hle0 : v ≤ 0 := le_of_not_gt hpos
       have hge0 : 0 ≤ v := le_of_not_gt hneg
