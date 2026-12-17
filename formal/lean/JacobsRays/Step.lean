@@ -67,13 +67,23 @@ theorem simultaneous_step
     (hnext_pos : ∀ i, 0 < v i → u ≤ forwardStep (x i) (v i))
     (hnext_neg : ∀ i, v i < 0 → u ≤ reverseStep (x i) (v i)) :
     ∀ i,
-      (if v i < 0 then (reverseCell (x i) : ℝ)
-                   else (forwardCell (x i) : ℝ))
+      ((if v i < 0 then (reverseCell (x i) : ℝ)
+                    else (forwardCell (x i) : ℝ))
           ≤ x i + u * v i ∧
         x i + u * v i ≤
           (if v i < 0 then (reverseCell (x i) : ℝ) + 1
-                       else (forwardCell (x i) : ℝ) + 1) := by
+                       else (forwardCell (x i) : ℝ) + 1)) ∧
+      (0 < v i → u = forwardStep (x i) (v i) →
+        x i + u * v i = (forwardCell (x i) : ℝ) + 1) ∧
+      (v i < 0 → u = reverseStep (x i) (v i) →
+        x i + u * v i = (reverseCell (x i) : ℝ)) := by
   intro i
-  exact coordinate_step hu (hnext_pos i) (hnext_neg i)
+  refine ⟨coordinate_step hu (hnext_pos i) (hnext_neg i), ?_, ?_⟩
+  · intro hv heq
+    rw [heq]
+    exact forward_at_face (x := x i) hv
+  · intro hv heq
+    rw [heq]
+    exact reverse_at_face (x := x i) hv
 
 end JacobsRays
