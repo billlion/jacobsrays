@@ -67,15 +67,15 @@ theorem remaining_after_crossing {n c : ℕ} {d : RayDirection}
       remainingPlanes n c d - 1 := by
   cases d with
   | forward =>
-      have hinner : c + 1 < n := by
+      have hrem : 0 < n - 1 - c := by
         simpa [remainingPlanes] using hremaining
+      have hinner : c + 1 < n := by omega
       simp [advanceCell, remainingPlanes]
       omega
   | backward =>
       have hpositive : 0 < c := by
         simpa [remainingPlanes] using hremaining
       simp [advanceCell, remainingPlanes]
-      omega
   | stationary =>
       cases hactive rfl
 
