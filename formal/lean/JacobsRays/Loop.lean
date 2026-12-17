@@ -1,5 +1,4 @@
 import JacobsRays.Step
-import Mathlib.Tactic.Omega
 
 /-!
 # Exact loop state, invariant, and termination variant
@@ -42,7 +41,6 @@ def remainingPlanes (n c : ℕ) (d : RayDirection) : ℕ :=
 next cell. -/
 theorem advanceCell_valid {n c : ℕ} {d : RayDirection}
     (hc : c < n)
-    (htied : True)
     (hactive : d ≠ .stationary)
     (hremaining : 0 < remainingPlanes n c d) :
     advanceCell c d true < n := by
