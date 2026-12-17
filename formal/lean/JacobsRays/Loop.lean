@@ -149,19 +149,19 @@ theorem loopVariant_decreases
         remainingPlanes (n 0) (c 0) (d 0) - 1
        else remainingPlanes (n 0) (c 0) (d 0)) ≤
         remainingPlanes (n 0) (c 0) (d 0) := by
-    by_cases ht : tied 0 = true <;> simp [ht] <;> omega
+    by_cases ht : tied 0 = true <;> simp [ht]
   have h1le :
       (if tied 1 = true then
         remainingPlanes (n 1) (c 1) (d 1) - 1
        else remainingPlanes (n 1) (c 1) (d 1)) ≤
         remainingPlanes (n 1) (c 1) (d 1) := by
-    by_cases ht : tied 1 = true <;> simp [ht] <;> omega
+    by_cases ht : tied 1 = true <;> simp [ht]
   have h2le :
       (if tied 2 = true then
         remainingPlanes (n 2) (c 2) (d 2) - 1
        else remainingPlanes (n 2) (c 2) (d 2)) ≤
         remainingPlanes (n 2) (c 2) (d 2) := by
-    by_cases ht : tied 2 = true <;> simp [ht] <;> omega
+    by_cases ht : tied 2 = true <;> simp [ht]
   have h0strict : tied 0 = true →
       (if tied 0 = true then
         remainingPlanes (n 0) (c 0) (d 0) - 1
