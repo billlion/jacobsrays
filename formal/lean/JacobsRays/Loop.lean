@@ -171,6 +171,17 @@ theorem exactLoopInvariant_preserved
     · simpa [advanceCells, advanceCell, htied] using hcells i
   · exact advanceDelay_pos hgap hnext
 
+/-- The final interval ending at the clipped exit completes coverage
+through the whole clipped parameter interval. -/
+theorem exactLoopInvariant_finish
+    {alpha beta t : ℝ} {records : List (ℝ × ℝ)}
+    {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
+    {delta : Fin 3 → ℝ}
+    (hinv : exactLoopInvariant alpha beta t records n c d delta) :
+    intervalCover alpha beta (records ++ [(t, beta)]) := by
+  rcases hinv with ⟨_halpha, htbeta, hcoverage, _hcells, _hdelta⟩
+  exact intervalCover_append hcoverage htbeta
+
 /-- The total number of internal planes remaining in a three-axis walk. -/
 def loopVariant (n c : Fin 3 → ℕ) (d : Fin 3 → RayDirection) : ℕ :=
   remainingPlanes (n 0) (c 0) (d 0) +
