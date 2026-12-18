@@ -184,7 +184,7 @@ theorem exactLoopInvariant_finish
     (hinv : exactLoopInvariant alpha beta t records n c d delta) :
     intervalCover alpha beta (records ++ [(t, beta)]) := by
   rcases hinv with ⟨_halpha, htbeta, hcoverage, _hcells, _hdelta⟩
-  exact intervalCover_append hcoverage htbeta
+  exact intervalCover_append hcoverage
 
 /-- The total number of internal planes remaining in a three-axis walk. -/
 def loopVariant (n c : Fin 3 → ℕ) (d : Fin 3 → RayDirection) : ℕ :=
