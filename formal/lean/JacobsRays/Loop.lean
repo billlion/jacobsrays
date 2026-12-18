@@ -119,15 +119,41 @@ theorem minAxisCandidate_attained (candidate : Fin 3 → ℝ) :
     ∃ i, minAxisCandidate candidate = candidate i := by
   unfold minAxisCandidate
   by_cases h0 : candidate 0 ≤ min (candidate 1) (candidate 2)
-  · exact ⟨0, by simp [h0]⟩
+  · exact ⟨0, by rw [min_eq_left h0]⟩
   · by_cases h1 : candidate 1 ≤ candidate 2
-    · exact ⟨1, by simp [h0, h1]⟩
-    · exact ⟨2, by simp [h0, h1]⟩
+    · have h10 : candidate 1 < candidate 0 := by
+        have hnot : ¬ candidate 0 ≤ candidate 1 := by
+          simpa [min_eq_left h1] using h0
+        exact lt_of_not_ge hnot
+      refine ⟨1, ?_⟩
+      rw [min_eq_left h1, min_eq_right (le_of_lt h10)]
+    · have h21 : candidate 2 < candidate 1 := lt_of_not_ge h1
+      have h20 : candidate 2 < candidate 0 := by
+        have hnot : ¬ candidate 0 ≤ candidate 2 := by
+          simpa [min_eq_right (le_of_lt h21)] using h0
+        exact lt_of_not_ge hnot
+      refine ⟨2, ?_⟩
+      rw [min_eq_right (le_of_lt h21), min_eq_right (le_of_lt h20)]
 
 /-- Each axis candidate is above the nested minimum. -/
 theorem minAxisCandidate_le (candidate : Fin 3 → ℝ) (i : Fin 3) :
     minAxisCandidate candidate ≤ candidate i := by
-  fin_cases i <;> simp [minAxisCandidate]
+  refine Fin.cases ?_ ?_ i
+  · simpa [minAxisCandidate] using
+      (min_le_left (candidate 0) (min (candidate 1) (candidate 2)))
+  · intro j
+    refine Fin.cases ?_ ?_ j
+    · simpa [minAxisCandidate] using
+        (le_trans
+          (min_le_right (candidate 0) (min (candidate 1) (candidate 2)))
+          (min_le_left (candidate 1) (candidate 2)))
+    · intro k
+      have hk : k = 0 := Subsingleton.elim _ _
+      subst k
+      simpa [minAxisCandidate] using
+        (le_trans
+          (min_le_right (candidate 0) (min (candidate 1) (candidate 2)))
+          (min_le_right (candidate 1) (candidate 2)))
 
 /-- Positivity of all three candidates implies positivity of their minimum. -/
 theorem minAxisCandidate_pos {candidate : Fin 3 → ℝ}
@@ -220,10 +246,15 @@ theorem eventTied_nonempty {endDelay : ℝ} {delta : Fin 3 → ℝ}
     eventStep_before_end_tied (endDelay := endDelay) hbefore
   have htied : eventTied (eventStep endDelay delta d) delta d i = true := by
     simp [eventTied, hmoving, hevent.symm]
-  fin_cases i
+  refine Fin.cases ?_ ?_ i
   · exact Or.inl htied
-  · exact Or.inr (Or.inl htied)
-  · exact Or.inr (Or.inr htied)
+  · intro j
+    refine Fin.cases ?_ ?_ j
+    · exact Or.inr (Or.inl htied)
+    · intro k
+      have hk : k = 0 := Subsingleton.elim _ _
+      subst k
+      exact Or.inr (Or.inr htied)
 
 /-- Every parameter strictly inside [alpha, t] belongs to at least one
 emitted interval (closed at its endpoints). -/
@@ -291,7 +322,7 @@ theorem exactLoopInvariant_preserved
   have halphaStop : alpha ≤ t + step := by linarith
   have hprogress : t < t + step := by linarith
   refine ⟨halphaStop, hbeforeExit,
-    intervalCover_append hcoverage hprogress, ?_, ?_⟩
+    intervalCover_append hcoverage, ?_, ?_⟩
   · intro i
     by_cases htied : tied i = true
     · have hvalid := advanceCell_valid (n := n i) (c := c i) (d := d i)
@@ -320,6 +351,7 @@ theorem exactLoopInvariant_preserved_atEvent
       n (advanceCells c d (eventTied (eventStep endDelay delta d) delta d))
       d
       (advanceDelay delta gap (eventStep endDelay delta d)) := by
+  have hinv' := hinv
   rcases hinv with ⟨_halpha, _htbeta, _hcoverage, _hcells, hdelta⟩
   have hcandidates : ∀ i, 0 < axisCandidate endDelay delta d i := by
     intro i
@@ -348,7 +380,7 @@ theorem exactLoopInvariant_preserved_atEvent
       d i ≠ .stationary := by
     intro i htied
     exact (eventTied_axis htied).1
-  exact exactLoopInvariant_preserved hinv hstep hbeforeExit hgap hnext
+  exact exactLoopInvariant_preserved hinv' hstep hbeforeExit hgap hnext
     hactive hremaining
 
 /-- The final interval ending at the clipped exit completes coverage
