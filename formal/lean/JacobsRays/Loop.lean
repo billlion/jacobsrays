@@ -139,21 +139,14 @@ theorem minAxisCandidate_attained (candidate : Fin 3 → ℝ) :
 theorem minAxisCandidate_le (candidate : Fin 3 → ℝ) (i : Fin 3) :
     minAxisCandidate candidate ≤ candidate i := by
   refine Fin.cases ?_ ?_ i
-  · simpa [minAxisCandidate] using
-      (min_le_left (candidate 0) (min (candidate 1) (candidate 2)))
+  · exact min_le_left _ _
   · intro j
     refine Fin.cases ?_ ?_ j
-    · simpa [minAxisCandidate] using
-        (le_trans
-          (min_le_right (candidate 0) (min (candidate 1) (candidate 2)))
-          (min_le_left (candidate 1) (candidate 2)))
+    · exact le_trans (min_le_right _ _) (min_le_left _ _)
     · intro k
       have hk : k = 0 := Subsingleton.elim _ _
       subst k
-      simpa [minAxisCandidate] using
-        (le_trans
-          (min_le_right (candidate 0) (min (candidate 1) (candidate 2)))
-          (min_le_right (candidate 1) (candidate 2)))
+      exact le_trans (min_le_right _ _) (min_le_right _ _)
 
 /-- Positivity of all three candidates implies positivity of their minimum. -/
 theorem minAxisCandidate_pos {candidate : Fin 3 → ℝ}
