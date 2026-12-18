@@ -19,11 +19,13 @@ run_cmd do
       ``JacobsRays.eventStep_before_end_tied,
       ``JacobsRays.eventTied_axis,
       ``JacobsRays.eventTied_nonempty,
+      ``JacobsRays.tiedCrossing_internal,
       ``JacobsRays.remaining_after_crossing, ``JacobsRays.advanceDelay_pos,
       ``JacobsRays.intervalCover_append,
       ``JacobsRays.exactLoopInvariant_initial,
       ``JacobsRays.exactLoopInvariant_preserved,
       ``JacobsRays.exactLoopInvariant_preserved_atEvent,
+      ``JacobsRays.exactLoopInvariant_preserved_atEvent_clipped,
       ``JacobsRays.exactLoopInvariant_finish,
       ``JacobsRays.loopVariant_decreases,
       ``JacobsRays.loop_terminates_from_variant] do

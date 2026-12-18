@@ -258,6 +258,71 @@ theorem eventTied_nonempty {endDelay : ℝ} {delta : Fin 3 → ℝ}
       subst i
       exact Or.inr (Or.inr htied)
 
+/-- A tied next-face crossing before the clipped endpoint cannot be an
+outer box face. The crossing-distance equations and endpoint-in-box
+inequalities are the geometric clipping facts for one axis. -/
+theorem tiedCrossing_internal
+    {n c : ℕ} {d : RayDirection} {x speed endDelay step delta : ℝ}
+    (hc : c < n)
+    (hspeed : 0 < speed)
+    (hforward : d = .forward →
+      delta = ((c : ℝ) + 1 - x) / speed ∧
+        x + endDelay * speed ≤ (n : ℝ))
+    (hbackward : d = .backward →
+      delta = (x - (c : ℝ)) / speed ∧
+        0 ≤ x - endDelay * speed)
+    (hmoving : d ≠ .stationary)
+    (hevent : delta = step)
+    (hbefore : step < endDelay) :
+    0 < remainingPlanes n c d := by
+  by_cases hpositive : 0 < remainingPlanes n c d
+  · exact hpositive
+  · have hzero : remainingPlanes n c d = 0 := by omega
+    cases d with
+    | forward =>
+        have hlast : c + 1 = n := by
+          simp [remainingPlanes] at hzero
+          omega
+        have hlastReal : (c : ℝ) + 1 = (n : ℝ) := by
+          exact_mod_cast hlast
+        obtain ⟨hcross, hend⟩ := hforward rfl
+        have hdeltaMul : delta * speed = (n : ℝ) - x := by
+          calc
+            delta * speed = (((c : ℝ) + 1 - x) / speed) * speed := by
+              rw [hcross]
+            _ = (c : ℝ) + 1 - x :=
+              div_mul_cancel₀ _ (ne_of_gt hspeed)
+            _ = (n : ℝ) - x := by rw [hlastReal]
+        have hdeltaLt : delta < endDelay := by
+          rw [hevent]
+          exact hbefore
+        have hstrict := mul_lt_mul_of_pos_right hdeltaLt hspeed
+        have hendMul : endDelay * speed ≤ (n : ℝ) - x := by
+          linarith [hend]
+        rw [hdeltaMul] at hstrict
+        linarith
+    | backward =>
+        have hfirst : c = 0 := by
+          simp [remainingPlanes] at hzero
+          omega
+        have hfirstReal : (c : ℝ) = 0 := by exact_mod_cast hfirst
+        obtain ⟨hcross, hend⟩ := hbackward rfl
+        have hdeltaMul : delta * speed = x := by
+          calc
+            delta * speed = ((x - (c : ℝ)) / speed) * speed := by
+              rw [hcross]
+            _ = x - (c : ℝ) := div_mul_cancel₀ _ (ne_of_gt hspeed)
+            _ = x := by rw [hfirstReal]; ring
+        have hdeltaLt : delta < endDelay := by
+          rw [hevent]
+          exact hbefore
+        have hstrict := mul_lt_mul_of_pos_right hdeltaLt hspeed
+        have hendMul : endDelay * speed ≤ x := by linarith [hend]
+        rw [hdeltaMul] at hstrict
+        linarith
+    | stationary =>
+        exact (hmoving rfl).elim
+
 /-- Every parameter strictly inside [alpha, t] belongs to at least one
 emitted interval (closed at its endpoints). -/
 def intervalCover (alpha t : ℝ) (records : List (ℝ × ℝ)) : Prop :=
@@ -384,6 +449,41 @@ theorem exactLoopInvariant_preserved_atEvent
     exact (eventTied_axis htied).1
   exact exactLoopInvariant_preserved hinv' hstep hbeforeExit hgap hnext
     hactive hremaining
+
+/-- The internal-plane premise follows from the clipped endpoint
+remaining inside the box and the exact next-face formulas. -/
+theorem exactLoopInvariant_preserved_atEvent_clipped
+    {alpha beta t endDelay : ℝ} {records : List (ℝ × ℝ)}
+    {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
+    {delta gap x speed : Fin 3 → ℝ}
+    (hinv : exactLoopInvariant alpha beta t records n c d delta)
+    (hendDelay : 0 < endDelay)
+    (hbeta : beta = t + endDelay)
+    (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
+    (hspeed : ∀ i, d i ≠ .stationary → 0 < speed i)
+    (hforward : ∀ i, d i = .forward →
+      delta i = ((c i : ℝ) + 1 - x i) / speed i ∧
+        x i + endDelay * speed i ≤ (n i : ℝ))
+    (hbackward : ∀ i, d i = .backward →
+      delta i = (x i - (c i : ℝ)) / speed i ∧
+        0 ≤ x i - endDelay * speed i)
+    (hbefore : eventStep endDelay delta d < endDelay) :
+    exactLoopInvariant alpha beta (t + eventStep endDelay delta d)
+      (records ++ [(t, t + eventStep endDelay delta d)])
+      n (advanceCells c d (eventTied (eventStep endDelay delta d) delta d))
+      d
+      (advanceDelay delta gap (eventStep endDelay delta d)) := by
+  have hinv' := hinv
+  rcases hinv with ⟨_halpha, _htbeta, _hcoverage, hcells, _hdelta⟩
+  have hremaining : ∀ i,
+      eventTied (eventStep endDelay delta d) delta d i = true →
+      0 < remainingPlanes (n i) (c i) (d i) := by
+    intro i htied
+    obtain ⟨hmoving, hevent⟩ := eventTied_axis htied
+    exact tiedCrossing_internal (hcells i) (hspeed i hmoving)
+      (hforward i) (hbackward i) hmoving hevent hbefore
+  exact exactLoopInvariant_preserved_atEvent hinv' hendDelay hbeta hgap
+    hremaining hbefore
 
 /-- The final interval ending at the clipped exit completes coverage
 through the whole clipped parameter interval. -/
