@@ -103,6 +103,161 @@ def advanceCells (c : Fin 3 → ℕ) (d : Fin 3 → RayDirection)
     (tied : Fin 3 → Bool) : Fin 3 → ℕ :=
   fun i => advanceCell (c i) (d i) (tied i)
 
+/-- Next-event candidate for one axis. A stationary axis contributes
+the clipped-end distance, modelling the +infinity sentinel without doing
+arithmetic with infinity. -/
+def axisCandidate (endDelay : ℝ) (delta : Fin 3 → ℝ)
+    (d : Fin 3 → RayDirection) (i : Fin 3) : ℝ :=
+  if d i = .stationary then endDelay else delta i
+
+/-- Minimum of the three finite axis candidates. -/
+def minAxisCandidate (candidate : Fin 3 → ℝ) : ℝ :=
+  min (candidate 0) (min (candidate 1) (candidate 2))
+
+/-- The minimum of the three candidates is attained by an axis. -/
+theorem minAxisCandidate_attained (candidate : Fin 3 → ℝ) :
+    ∃ i, minAxisCandidate candidate = candidate i := by
+  unfold minAxisCandidate
+  by_cases h0 : candidate 0 ≤ min (candidate 1) (candidate 2)
+  · exact ⟨0, by rw [min_eq_left h0]⟩
+  · by_cases h1 : candidate 1 ≤ candidate 2
+    · have h10 : candidate 1 < candidate 0 := by
+        have hnot : ¬ candidate 0 ≤ candidate 1 := by
+          simpa [min_eq_left h1] using h0
+        exact lt_of_not_ge hnot
+      refine ⟨1, ?_⟩
+      rw [min_eq_left h1, min_eq_right (le_of_lt h10)]
+    · have h21 : candidate 2 < candidate 1 := lt_of_not_ge h1
+      have h20 : candidate 2 < candidate 0 := by
+        have hnot : ¬ candidate 0 ≤ candidate 2 := by
+          simpa [min_eq_right (le_of_lt h21)] using h0
+        exact lt_of_not_ge hnot
+      refine ⟨2, ?_⟩
+      rw [min_eq_right (le_of_lt h21), min_eq_right (le_of_lt h20)]
+
+/-- Each axis candidate is above the nested minimum. -/
+theorem minAxisCandidate_le (candidate : Fin 3 → ℝ) (i : Fin 3) :
+    minAxisCandidate candidate ≤ candidate i := by
+  refine Fin.cases ?_ ?_ i
+  · exact min_le_left _ _
+  · intro j
+    refine Fin.cases ?_ ?_ j
+    · exact le_trans (min_le_right _ _) (min_le_left _ _)
+    · intro k
+      have hk : k = 0 := Subsingleton.elim _ _
+      subst k
+      exact le_trans (min_le_right _ _) (min_le_right _ _)
+
+/-- Positivity of all three candidates implies positivity of their minimum. -/
+theorem minAxisCandidate_pos {candidate : Fin 3 → ℝ}
+    (hpositive : ∀ i, 0 < candidate i) :
+    0 < minAxisCandidate candidate := by
+  obtain ⟨i, hi⟩ := minAxisCandidate_attained candidate
+  rw [hi]
+  exact hpositive i
+
+/-- Exact shared increment: the minimum of the distance to the clipped exit
+and the three next-face distances. -/
+noncomputable def eventStep (endDelay : ℝ) (delta : Fin 3 → ℝ)
+    (d : Fin 3 → RayDirection) : ℝ :=
+  min endDelay (minAxisCandidate (axisCandidate endDelay delta d))
+
+/-- The selected event cannot pass the clipped endpoint. -/
+theorem eventStep_le_end (endDelay : ℝ) (delta : Fin 3 → ℝ)
+    (d : Fin 3 → RayDirection) :
+    eventStep endDelay delta d ≤ endDelay := by
+  exact min_le_left _ _
+
+/-- The selected event cannot pass any moving-axis crossing. -/
+theorem eventStep_le_axis {endDelay : ℝ} {delta : Fin 3 → ℝ}
+    {d : Fin 3 → RayDirection} {i : Fin 3}
+    (hmoving : d i ≠ .stationary) :
+    eventStep endDelay delta d ≤ delta i := by
+  calc
+    eventStep endDelay delta d ≤
+        minAxisCandidate (axisCandidate endDelay delta d) :=
+      min_le_right _ _
+    _ ≤ axisCandidate endDelay delta d i :=
+      minAxisCandidate_le _ _
+    _ = delta i := by simp [axisCandidate, hmoving]
+
+/-- If the selected event is strictly before the clipped endpoint, some
+moving axis attains it exactly. -/
+theorem eventStep_before_end_tied {endDelay : ℝ}
+    {delta : Fin 3 → ℝ} {d : Fin 3 → RayDirection}
+    (hbefore : eventStep endDelay delta d < endDelay) :
+    ∃ i, d i ≠ .stationary ∧ eventStep endDelay delta d = delta i := by
+  let candidate : Fin 3 → ℝ := axisCandidate endDelay delta d
+  have hminimum : minAxisCandidate candidate < endDelay := by
+    have houter : min endDelay (minAxisCandidate candidate) < endDelay := by
+      simpa [eventStep, candidate] using hbefore
+    by_cases hle : endDelay ≤ minAxisCandidate candidate
+    · rw [min_eq_left hle] at houter
+      exact False.elim (lt_irrefl _ houter)
+    · exact lt_of_not_ge hle
+  obtain ⟨i, hi⟩ := minAxisCandidate_attained candidate
+  have hcandidate : candidate i < endDelay := by
+    rw [← hi]
+    exact hminimum
+  have hmoving : d i ≠ .stationary := by
+    intro hstationary
+    have heq : candidate i = endDelay := by
+      simp [candidate, axisCandidate, hstationary]
+    rw [heq] at hcandidate
+    exact (lt_irrefl _ hcandidate).elim
+  have hselected : eventStep endDelay delta d = candidate i := by
+    change min endDelay (minAxisCandidate candidate) = candidate i
+    rw [min_eq_right (le_of_lt hminimum), hi]
+  have haxis : candidate i = delta i := by
+    simp [candidate, axisCandidate, hmoving]
+  exact ⟨i, hmoving, hselected.trans haxis⟩
+
+/-- Boolean tie set used by the exact loop transition. -/
+noncomputable def eventTied (step : ℝ) (delta : Fin 3 → ℝ)
+    (d : Fin 3 → RayDirection) : Fin 3 → Bool :=
+  fun i => if d i = .stationary then false else decide (delta i = step)
+
+/-- A true event tie is a moving axis whose crossing equals the shared step. -/
+theorem eventTied_axis {step : ℝ} {delta : Fin 3 → ℝ}
+    {d : Fin 3 → RayDirection} {i : Fin 3}
+    (htied : eventTied step delta d i = true) :
+    d i ≠ .stationary ∧ delta i = step := by
+  by_cases hstationary : d i = .stationary
+  · simp [eventTied, hstationary] at htied
+  · simp [eventTied, hstationary] at htied
+    exact ⟨hstationary, htied⟩
+
+/-- Before the clipped endpoint, the finite minimum has at least one tied
+moving axis. -/
+theorem eventTied_nonempty {endDelay : ℝ} {delta : Fin 3 → ℝ}
+    {d : Fin 3 → RayDirection}
+    (hbefore : eventStep endDelay delta d < endDelay) :
+    eventTied (eventStep endDelay delta d) delta d 0 = true ∨
+    eventTied (eventStep endDelay delta d) delta d 1 = true ∨
+    eventTied (eventStep endDelay delta d) delta d 2 = true := by
+  obtain ⟨i, hmoving, hevent⟩ :=
+    eventStep_before_end_tied (endDelay := endDelay) hbefore
+  have htied : eventTied (eventStep endDelay delta d) delta d i = true := by
+    simp [eventTied, hmoving, hevent.symm]
+  by_cases hi0 : i = 0
+  · subst i
+    exact Or.inl htied
+  · by_cases hi1 : i = 1
+    · subst i
+      exact Or.inr (Or.inl htied)
+    · have hval0 : i.val ≠ 0 := by
+        intro h
+        apply hi0
+        exact Fin.ext h
+      have hval1 : i.val ≠ 1 := by
+        intro h
+        apply hi1
+        exact Fin.ext h
+      have hval2 : i.val = 2 := by omega
+      have hi2 : i = 2 := Fin.ext hval2
+      subst i
+      exact Or.inr (Or.inr htied)
+
 /-- Every parameter strictly inside [alpha, t] belongs to at least one
 emitted interval (closed at its endpoints). -/
 def intervalCover (alpha t : ℝ) (records : List (ℝ × ℝ)) : Prop :=
@@ -151,22 +306,25 @@ selected axes have an internal plane remaining and every next event is at or
 after the shared stop. The emitted interval is appended and tied axes advance
 together. -/
 theorem exactLoopInvariant_preserved
-    {alpha beta t stop : ℝ} {records : List (ℝ × ℝ)}
+    {alpha beta t step : ℝ} {records : List (ℝ × ℝ)}
     {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
     {delta gap : Fin 3 → ℝ} {tied : Fin 3 → Bool}
     (hinv : exactLoopInvariant alpha beta t records n c d delta)
-    (htstop : t < stop)
-    (hstopBeta : stop < beta)
+    (hstep : 0 < step)
+    (hbeforeExit : t + step < beta)
     (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
-    (hnext : ∀ i, d i ≠ .stationary → stop ≤ delta i)
+    (hnext : ∀ i, d i ≠ .stationary → step ≤ delta i)
     (hactive : ∀ i, tied i = true → d i ≠ .stationary)
     (hremaining : ∀ i, tied i = true →
       0 < remainingPlanes (n i) (c i) (d i)) :
-    exactLoopInvariant alpha beta stop (records ++ [(t, stop)])
-      n (advanceCells c d tied) d (advanceDelay delta gap stop) := by
+    exactLoopInvariant alpha beta (t + step)
+      (records ++ [(t, t + step)])
+      n (advanceCells c d tied) d (advanceDelay delta gap step) := by
   rcases hinv with ⟨halpha, _htbeta, hcoverage, hcells, _hdelta⟩
-  have halphaStop : alpha ≤ stop := le_trans halpha (le_of_lt htstop)
-  refine ⟨halphaStop, hstopBeta, intervalCover_append hcoverage, ?_, ?_⟩
+  have halphaStop : alpha ≤ t + step := by linarith
+  have hprogress : t < t + step := by linarith
+  refine ⟨halphaStop, hbeforeExit,
+    intervalCover_append hcoverage, ?_, ?_⟩
   · intro i
     by_cases htied : tied i = true
     · have hvalid := advanceCell_valid (n := n i) (c := c i) (d := d i)
@@ -174,6 +332,58 @@ theorem exactLoopInvariant_preserved
       simpa [advanceCells, htied] using hvalid
     · simpa [advanceCells, advanceCell, htied] using hcells i
   · exact advanceDelay_pos hgap hnext
+
+/-- The invariant-preservation theorem instantiated with the exact minimum.
+The endpoint distance is beta - t; stationary directions contribute that
+endpoint distance and never enter the tie set. -/
+theorem exactLoopInvariant_preserved_atEvent
+    {alpha beta t endDelay : ℝ} {records : List (ℝ × ℝ)}
+    {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
+    {delta gap : Fin 3 → ℝ}
+    (hinv : exactLoopInvariant alpha beta t records n c d delta)
+    (hendDelay : 0 < endDelay)
+    (hbeta : beta = t + endDelay)
+    (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
+    (hremaining : ∀ i,
+      eventTied (eventStep endDelay delta d) delta d i = true →
+      0 < remainingPlanes (n i) (c i) (d i))
+    (hbefore : eventStep endDelay delta d < endDelay) :
+    exactLoopInvariant alpha beta (t + eventStep endDelay delta d)
+      (records ++ [(t, t + eventStep endDelay delta d)])
+      n (advanceCells c d (eventTied (eventStep endDelay delta d) delta d))
+      d
+      (advanceDelay delta gap (eventStep endDelay delta d)) := by
+  have hinv' := hinv
+  rcases hinv with ⟨_halpha, _htbeta, _hcoverage, _hcells, hdelta⟩
+  have hcandidates : ∀ i, 0 < axisCandidate endDelay delta d i := by
+    intro i
+    by_cases hstationary : d i = .stationary
+    · simpa [axisCandidate, hstationary] using hendDelay
+    · simpa [axisCandidate, hstationary] using hdelta i hstationary
+  have hminpositive : 0 < minAxisCandidate (axisCandidate endDelay delta d) :=
+    minAxisCandidate_pos hcandidates
+  have hstep : 0 < eventStep endDelay delta d := by
+    change 0 < min endDelay (minAxisCandidate (axisCandidate endDelay delta d))
+    rcases le_total endDelay (minAxisCandidate (axisCandidate endDelay delta d)) with
+      hle | hle
+    · rw [min_eq_left hle]
+      exact hendDelay
+    · rw [min_eq_right hle]
+      exact hminpositive
+  have hbeforeExit : t + eventStep endDelay delta d < beta := by
+    rw [hbeta]
+    linarith
+  have hnext : ∀ i, d i ≠ .stationary →
+      eventStep endDelay delta d ≤ delta i := by
+    intro i hmoving
+    exact eventStep_le_axis hmoving
+  have hactive : ∀ i,
+      eventTied (eventStep endDelay delta d) delta d i = true →
+      d i ≠ .stationary := by
+    intro i htied
+    exact (eventTied_axis htied).1
+  exact exactLoopInvariant_preserved hinv' hstep hbeforeExit hgap hnext
+    hactive hremaining
 
 /-- The final interval ending at the clipped exit completes coverage
 through the whole clipped parameter interval. -/
