@@ -273,22 +273,25 @@ selected axes have an internal plane remaining and every next event is at or
 after the shared stop. The emitted interval is appended and tied axes advance
 together. -/
 theorem exactLoopInvariant_preserved
-    {alpha beta t stop : ℝ} {records : List (ℝ × ℝ)}
+    {alpha beta t step : ℝ} {records : List (ℝ × ℝ)}
     {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
     {delta gap : Fin 3 → ℝ} {tied : Fin 3 → Bool}
     (hinv : exactLoopInvariant alpha beta t records n c d delta)
-    (htstop : t < stop)
-    (hstopBeta : stop < beta)
+    (hstep : 0 < step)
+    (hbeforeExit : t + step < beta)
     (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
-    (hnext : ∀ i, d i ≠ .stationary → stop ≤ delta i)
+    (hnext : ∀ i, d i ≠ .stationary → step ≤ delta i)
     (hactive : ∀ i, tied i = true → d i ≠ .stationary)
     (hremaining : ∀ i, tied i = true →
       0 < remainingPlanes (n i) (c i) (d i)) :
-    exactLoopInvariant alpha beta stop (records ++ [(t, stop)])
-      n (advanceCells c d tied) d (advanceDelay delta gap stop) := by
+    exactLoopInvariant alpha beta (t + step)
+      (records ++ [(t, t + step)])
+      n (advanceCells c d tied) d (advanceDelay delta gap step) := by
   rcases hinv with ⟨halpha, _htbeta, hcoverage, hcells, _hdelta⟩
-  have halphaStop : alpha ≤ stop := le_trans halpha (le_of_lt htstop)
-  refine ⟨halphaStop, hstopBeta, intervalCover_append hcoverage, ?_, ?_⟩
+  have halphaStop : alpha ≤ t + step := by linarith
+  have hprogress : t < t + step := by linarith
+  refine ⟨halphaStop, hbeforeExit,
+    intervalCover_append hcoverage hprogress, ?_, ?_⟩
   · intro i
     by_cases htied : tied i = true
     · have hvalid := advanceCell_valid (n := n i) (c := c i) (d := d i)
@@ -296,6 +299,57 @@ theorem exactLoopInvariant_preserved
       simpa [advanceCells, htied] using hvalid
     · simpa [advanceCells, advanceCell, htied] using hcells i
   · exact advanceDelay_pos hgap hnext
+
+/-- The invariant-preservation theorem instantiated with the exact minimum.
+The endpoint distance is beta - t; stationary directions contribute that
+endpoint distance and never enter the tie set. -/
+theorem exactLoopInvariant_preserved_atEvent
+    {alpha beta t endDelay : ℝ} {records : List (ℝ × ℝ)}
+    {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
+    {delta gap : Fin 3 → ℝ}
+    (hinv : exactLoopInvariant alpha beta t records n c d delta)
+    (hendDelay : 0 < endDelay)
+    (hbeta : beta = t + endDelay)
+    (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
+    (hremaining : ∀ i,
+      eventTied (eventStep endDelay delta d) delta d i = true →
+      0 < remainingPlanes (n i) (c i) (d i))
+    (hbefore : eventStep endDelay delta d < endDelay) :
+    exactLoopInvariant alpha beta (t + eventStep endDelay delta d)
+      (records ++ [(t, t + eventStep endDelay delta d)])
+      n (advanceCells c d (eventTied (eventStep endDelay delta d) delta d))
+      d
+      (advanceDelay delta gap (eventStep endDelay delta d)) := by
+  rcases hinv with ⟨_halpha, _htbeta, _hcoverage, _hcells, hdelta⟩
+  have hcandidates : ∀ i, 0 < axisCandidate endDelay delta d i := by
+    intro i
+    by_cases hstationary : d i = .stationary
+    · simpa [axisCandidate, hstationary] using hendDelay
+    · simpa [axisCandidate, hstationary] using hdelta i hstationary
+  have hminpositive : 0 < minAxisCandidate (axisCandidate endDelay delta d) :=
+    minAxisCandidate_pos hcandidates
+  have hstep : 0 < eventStep endDelay delta d := by
+    change 0 < min endDelay (minAxisCandidate (axisCandidate endDelay delta d))
+    rcases le_total endDelay (minAxisCandidate (axisCandidate endDelay delta d)) with
+      hle | hle
+    · rw [min_eq_left hle]
+      exact hendDelay
+    · rw [min_eq_right hle]
+      exact hminpositive
+  have hbeforeExit : t + eventStep endDelay delta d < beta := by
+    rw [hbeta]
+    linarith
+  have hnext : ∀ i, d i ≠ .stationary →
+      eventStep endDelay delta d ≤ delta i := by
+    intro i hmoving
+    exact eventStep_le_axis hmoving
+  have hactive : ∀ i,
+      eventTied (eventStep endDelay delta d) delta d i = true →
+      d i ≠ .stationary := by
+    intro i htied
+    exact (eventTied_axis htied).1
+  exact exactLoopInvariant_preserved hinv hstep hbeforeExit hgap hnext
+    hactive hremaining
 
 /-- The final interval ending at the clipped exit completes coverage
 through the whole clipped parameter interval. -/
