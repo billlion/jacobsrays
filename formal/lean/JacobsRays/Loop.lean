@@ -246,14 +246,23 @@ theorem eventTied_nonempty {endDelay : ℝ} {delta : Fin 3 → ℝ}
     eventStep_before_end_tied (endDelay := endDelay) hbefore
   have htied : eventTied (eventStep endDelay delta d) delta d i = true := by
     simp [eventTied, hmoving, hevent.symm]
-  refine Fin.cases ?_ ?_ i
-  · exact Or.inl htied
-  · intro j
-    refine Fin.cases ?_ ?_ j
-    · exact Or.inr (Or.inl htied)
-    · intro k
-      have hk : k = 0 := Subsingleton.elim _ _
-      subst k
+  by_cases hi0 : i = 0
+  · subst i
+    exact Or.inl htied
+  · by_cases hi1 : i = 1
+    · subst i
+      exact Or.inr (Or.inl htied)
+    · have hval0 : i.val ≠ 0 := by
+        intro h
+        apply hi0
+        exact Fin.ext h
+      have hval1 : i.val ≠ 1 := by
+        intro h
+        apply hi1
+        exact Fin.ext h
+      have hval2 : i.val = 2 := by omega
+      have hi2 : i = 2 := Fin.ext hval2
+      subst i
       exact Or.inr (Or.inr htied)
 
 /-- Every parameter strictly inside [alpha, t] belongs to at least one
