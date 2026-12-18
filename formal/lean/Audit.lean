@@ -10,7 +10,10 @@ run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
   for decl in #[``JacobsRays.forward_correct, ``JacobsRays.reverse_correct,
       ``JacobsRays.stationary_correct, ``JacobsRays.coordinate_step,
-      ``JacobsRays.simultaneous_step] do
+      ``JacobsRays.simultaneous_step, ``JacobsRays.advanceCell_valid,
+      ``JacobsRays.remaining_after_crossing, ``JacobsRays.advanceDelay_pos,
+      ``JacobsRays.loopVariant_decreases,
+      ``JacobsRays.loop_terminates_from_variant] do
     let axioms ← Lean.collectAxioms decl
     for ax in axioms do
       unless allowed.contains ax do
