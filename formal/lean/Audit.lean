@@ -15,6 +15,7 @@ run_cmd do
       ``JacobsRays.intervalCover_append,
       ``JacobsRays.exactLoopInvariant_initial,
       ``JacobsRays.exactLoopInvariant_preserved,
+      ``JacobsRays.exactLoopInvariant_finish,
       ``JacobsRays.loopVariant_decreases,
       ``JacobsRays.loop_terminates_from_variant] do
     let axioms ← Lean.collectAxioms decl
