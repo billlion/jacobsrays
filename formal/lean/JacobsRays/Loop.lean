@@ -98,6 +98,11 @@ theorem advanceDelay_pos {delta gap : Fin 3 → ℝ} {stop : ℝ}
     simp [advanceDelay, htied]
     exact hstrict
 
+/-- Advance every axis whose next plane is tied at the shared step. -/
+def advanceCells (c : Fin 3 → ℕ) (d : Fin 3 → RayDirection)
+    (tied : Fin 3 → Bool) : Fin 3 → ℕ :=
+  fun i => advanceCell (c i) (d i) (tied i)
+
 /-- Every parameter strictly inside [alpha, t] belongs to at least one
 emitted interval (closed at its endpoints). -/
 def intervalCover (alpha t : ℝ) (records : List (ℝ × ℝ)) : Prop :=
@@ -107,8 +112,7 @@ def intervalCover (alpha t : ℝ) (records : List (ℝ × ℝ)) : Prop :=
 /-- Appending the emitted interval [t, stop] extends coverage to stop. -/
 theorem intervalCover_append
     {alpha t stop : ℝ} {records : List (ℝ × ℝ)}
-    (hcover : intervalCover alpha t records)
-    (htstop : t < stop) :
+    (hcover : intervalCover alpha t records) :
     intervalCover alpha stop (records ++ [(t, stop)]) := by
   intro u hαu hus
   by_cases hut : u < t
@@ -162,11 +166,11 @@ theorem exactLoopInvariant_preserved
       n (advanceCells c d tied) d (advanceDelay delta gap stop) := by
   rcases hinv with ⟨halpha, _htbeta, hcoverage, hcells, _hdelta⟩
   have halphaStop : alpha ≤ stop := le_trans halpha (le_of_lt htstop)
-  refine ⟨halphaStop, hstopBeta, intervalCover_append hcoverage htstop, ?_, ?_⟩
+  refine ⟨halphaStop, hstopBeta, intervalCover_append hcoverage, ?_, ?_⟩
   · intro i
     by_cases htied : tied i = true
-    · have hvalid := advanceCell_valid (hcells i) (hactive i htied)
-        (hremaining i htied)
+    · have hvalid := advanceCell_valid (n := n i) (c := c i) (d := d i)
+        (hcells i) (hactive i htied) (hremaining i htied)
       simpa [advanceCells, htied] using hvalid
     · simpa [advanceCells, advanceCell, htied] using hcells i
   · exact advanceDelay_pos hgap hnext
@@ -187,11 +191,6 @@ def loopVariant (n c : Fin 3 → ℕ) (d : Fin 3 → RayDirection) : ℕ :=
   remainingPlanes (n 0) (c 0) (d 0) +
   remainingPlanes (n 1) (c 1) (d 1) +
   remainingPlanes (n 2) (c 2) (d 2)
-
-/-- Advance every axis whose next plane is tied at the shared step. -/
-def advanceCells (c : Fin 3 → ℕ) (d : Fin 3 → RayDirection)
-    (tied : Fin 3 → Bool) : Fin 3 → ℕ :=
-  fun i => advanceCell (c i) (d i) (tied i)
 
 /-- Each tied axis has an internal crossing remaining, and at least one axis
 is tied, so the total number of remaining internal planes strictly decreases. -/
