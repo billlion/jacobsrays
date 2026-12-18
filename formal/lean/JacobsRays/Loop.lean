@@ -84,29 +84,113 @@ cell-width interval; every other axis subtracts the shared step. -/
 noncomputable def advanceDelay (delta gap : Fin 3 → ℝ) (stop : ℝ) (i : Fin 3) : ℝ :=
   if delta i = stop then gap i else delta i - stop
 
-/-- Positive next-crossing countdowns are preserved by a shared step. -/
+/-- Positive next-crossing countdowns for moving axes are preserved by a shared step. -/
 theorem advanceDelay_pos {delta gap : Fin 3 → ℝ} {stop : ℝ}
-    (hgap : ∀ i, 0 < gap i)
-    (hstop : ∀ i, stop ≤ delta i) :
-    ∀ i, 0 < advanceDelay delta gap stop i := by
-  intro i
+    {d : Fin 3 → RayDirection}
+    (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
+    (hstop : ∀ i, d i ≠ .stationary → stop ≤ delta i) :
+    ∀ i, d i ≠ .stationary → 0 < advanceDelay delta gap stop i := by
+  intro i hmoving
   by_cases htied : delta i = stop
-  · simp [advanceDelay, htied, hgap i]
+  · simp [advanceDelay, htied, hgap i hmoving]
   · have hstrict : stop < delta i :=
-      lt_of_le_of_ne (hstop i) (Ne.symm htied)
+      lt_of_le_of_ne (hstop i hmoving) (Ne.symm htied)
     simp [advanceDelay, htied]
     exact hstrict
+
+/-- Advance every axis whose next plane is tied at the shared step. -/
+def advanceCells (c : Fin 3 → ℕ) (d : Fin 3 → RayDirection)
+    (tied : Fin 3 → Bool) : Fin 3 → ℕ :=
+  fun i => advanceCell (c i) (d i) (tied i)
+
+/-- Every parameter strictly inside [alpha, t] belongs to at least one
+emitted interval (closed at its endpoints). -/
+def intervalCover (alpha t : ℝ) (records : List (ℝ × ℝ)) : Prop :=
+  ∀ u, alpha < u → u < t →
+    ∃ r, r ∈ records ∧ r.1 ≤ u ∧ u ≤ r.2
+
+/-- Appending the emitted interval [t, stop] extends coverage to stop. -/
+theorem intervalCover_append
+    {alpha t stop : ℝ} {records : List (ℝ × ℝ)}
+    (hcover : intervalCover alpha t records) :
+    intervalCover alpha stop (records ++ [(t, stop)]) := by
+  intro u hαu hus
+  by_cases hut : u < t
+  · obtain ⟨r, hr, hleft, hright⟩ := hcover u hαu hut
+    exact ⟨r, List.mem_append.mpr (Or.inl hr), hleft, hright⟩
+  · have htu : t ≤ u := le_of_not_gt hut
+    exact ⟨(t, stop), by simp, htu, le_of_lt hus⟩
+
+/-- The exact loop invariant combines parameter progress, coverage by emitted
+intervals, valid cell indices, and positive crossing countdowns on moving
+axes. The coordinate-wise geometric part is supplied by coordinate_step and
+simultaneous_step. -/
+def exactLoopInvariant (alpha beta t : ℝ) (records : List (ℝ × ℝ))
+    (n c : Fin 3 → ℕ) (d : Fin 3 → RayDirection)
+    (delta : Fin 3 → ℝ) : Prop :=
+  alpha ≤ t ∧ t < beta ∧
+  intervalCover alpha t records ∧
+  (∀ i, c i < n i) ∧
+  (∀ i, d i ≠ .stationary → 0 < delta i)
+
+/-- With an empty output at the clipped entry parameter, the exact loop
+invariant holds whenever initial cells and crossing countdowns are valid. -/
+theorem exactLoopInvariant_initial
+    {alpha beta : ℝ} {n c : Fin 3 → ℕ}
+    {d : Fin 3 → RayDirection} {delta : Fin 3 → ℝ}
+    (hinterval : alpha < beta)
+    (hcells : ∀ i, c i < n i)
+    (hdelta : ∀ i, d i ≠ .stationary → 0 < delta i) :
+    exactLoopInvariant alpha beta alpha [] n c d delta := by
+  refine ⟨le_rfl, hinterval, ?_, hcells, hdelta⟩
+  intro u hαu hut
+  linarith
+
+/-- A nonfinal crossing step preserves the exact loop invariant when all
+selected axes have an internal plane remaining and every next event is at or
+after the shared stop. The emitted interval is appended and tied axes advance
+together. -/
+theorem exactLoopInvariant_preserved
+    {alpha beta t stop : ℝ} {records : List (ℝ × ℝ)}
+    {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
+    {delta gap : Fin 3 → ℝ} {tied : Fin 3 → Bool}
+    (hinv : exactLoopInvariant alpha beta t records n c d delta)
+    (htstop : t < stop)
+    (hstopBeta : stop < beta)
+    (hgap : ∀ i, d i ≠ .stationary → 0 < gap i)
+    (hnext : ∀ i, d i ≠ .stationary → stop ≤ delta i)
+    (hactive : ∀ i, tied i = true → d i ≠ .stationary)
+    (hremaining : ∀ i, tied i = true →
+      0 < remainingPlanes (n i) (c i) (d i)) :
+    exactLoopInvariant alpha beta stop (records ++ [(t, stop)])
+      n (advanceCells c d tied) d (advanceDelay delta gap stop) := by
+  rcases hinv with ⟨halpha, _htbeta, hcoverage, hcells, _hdelta⟩
+  have halphaStop : alpha ≤ stop := le_trans halpha (le_of_lt htstop)
+  refine ⟨halphaStop, hstopBeta, intervalCover_append hcoverage, ?_, ?_⟩
+  · intro i
+    by_cases htied : tied i = true
+    · have hvalid := advanceCell_valid (n := n i) (c := c i) (d := d i)
+        (hcells i) (hactive i htied) (hremaining i htied)
+      simpa [advanceCells, htied] using hvalid
+    · simpa [advanceCells, advanceCell, htied] using hcells i
+  · exact advanceDelay_pos hgap hnext
+
+/-- The final interval ending at the clipped exit completes coverage
+through the whole clipped parameter interval. -/
+theorem exactLoopInvariant_finish
+    {alpha beta t : ℝ} {records : List (ℝ × ℝ)}
+    {n c : Fin 3 → ℕ} {d : Fin 3 → RayDirection}
+    {delta : Fin 3 → ℝ}
+    (hinv : exactLoopInvariant alpha beta t records n c d delta) :
+    intervalCover alpha beta (records ++ [(t, beta)]) := by
+  rcases hinv with ⟨_halpha, htbeta, hcoverage, _hcells, _hdelta⟩
+  exact intervalCover_append hcoverage
 
 /-- The total number of internal planes remaining in a three-axis walk. -/
 def loopVariant (n c : Fin 3 → ℕ) (d : Fin 3 → RayDirection) : ℕ :=
   remainingPlanes (n 0) (c 0) (d 0) +
   remainingPlanes (n 1) (c 1) (d 1) +
   remainingPlanes (n 2) (c 2) (d 2)
-
-/-- Advance every axis whose next plane is tied at the shared step. -/
-def advanceCells (c : Fin 3 → ℕ) (d : Fin 3 → RayDirection)
-    (tied : Fin 3 → Bool) : Fin 3 → ℕ :=
-  fun i => advanceCell (c i) (d i) (tied i)
 
 /-- Each tied axis has an internal crossing remaining, and at least one axis
 is tied, so the total number of remaining internal planes strictly decreases. -/
