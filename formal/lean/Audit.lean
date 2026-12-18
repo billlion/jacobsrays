@@ -12,6 +12,9 @@ run_cmd do
       ``JacobsRays.stationary_correct, ``JacobsRays.coordinate_step,
       ``JacobsRays.simultaneous_step, ``JacobsRays.advanceCell_valid,
       ``JacobsRays.remaining_after_crossing, ``JacobsRays.advanceDelay_pos,
+      ``JacobsRays.intervalCover_append,
+      ``JacobsRays.exactLoopInvariant_initial,
+      ``JacobsRays.exactLoopInvariant_preserved,
       ``JacobsRays.loopVariant_decreases,
       ``JacobsRays.loop_terminates_from_variant] do
     let axioms ← Lean.collectAxioms decl
